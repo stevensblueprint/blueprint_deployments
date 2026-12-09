@@ -55,7 +55,6 @@ export default class BaseDeploymentConstruct extends Construct {
             commands: [
               'echo "Unpacking JSON secrets into environment variables..."',
               'echo "$ENV_VARS_SECRET_ARN" | jq -r \'to_entries[] | "export " + .key + "=" + (.value | if type == "string" then @json else (tojson | @json) end)\' > /tmp/env_vars.sh',
-              "cat /tmp/env_vars.sh",
               ". /tmp/env_vars.sh",
               'echo "Environment variables loaded successfully"',
             ],
@@ -107,7 +106,6 @@ export default class BaseDeploymentConstruct extends Construct {
             commands: [
               'echo "Unpacking JSON secrets into environment variables..."',
               'echo "$ENV_VARS_SECRET_ARN" | jq -r \'to_entries[] | "export " + .key + "=" + (.value | if type == "string" then @json else (tojson | @json) end)\' > /tmp/env_vars.sh',
-              "cat /tmp/env_vars.sh",
               ". /tmp/env_vars.sh",
               'echo "Environment variables loaded successfully"',
             ],
