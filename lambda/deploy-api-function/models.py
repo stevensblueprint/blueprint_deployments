@@ -1,4 +1,4 @@
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 from typing import Dict, Any, List, Optional
 from enum import Enum
 import json
@@ -149,6 +149,19 @@ class WebsiteConfig:
         )
 
 
+_INFRA_CONFIG_KEYS = {
+    "ACCOUNT_ID",
+    "AWS_REGION",
+    "DOMAIN_NAME",
+    "SENDER_EMAIL",
+    "RECIPIENT_EMAILS",
+    "CERTIFICATE_ARN",
+    "GITHUB_OWNER",
+    "WEBSITES",
+    "NOTION_TOKEN",
+}
+
+
 @dataclass(frozen=True)
 class InfraConfig:
     ACCOUNT_ID: str
@@ -160,6 +173,9 @@ class InfraConfig:
     GITHUB_OWNER: str
     WEBSITES: List[WebsiteConfig]
     NOTION_TOKEN: str
+    # Settings this Lambda doesn't use (for example EMAIL_DISCORD_MAPPINGS).
+    # Kept so saving the secret doesn't drop them.
+    EXTRA: Dict[str, Any] = field(default_factory=dict)
 
     def is_empty(self) -> bool:
         return all(
@@ -170,6 +186,7 @@ class InfraConfig:
     def to_dict(self) -> Dict[str, Any]:
         """Convert to a dictionary suitable for JSON serialization and reloading."""
         return {
+            **self.EXTRA,
             "ACCOUNT_ID": self.ACCOUNT_ID,
             "AWS_REGION": self.AWS_REGION,
             "DOMAIN_NAME": self.DOMAIN_NAME,
@@ -204,6 +221,7 @@ class InfraConfig:
             GITHUB_OWNER=data["GITHUB_OWNER"],
             WEBSITES=[WebsiteConfig.from_dict(w) for w in data.get("WEBSITES", [])],
             NOTION_TOKEN=data["NOTION_TOKEN"],
+            EXTRA={k: v for k, v in data.items() if k not in _INFRA_CONFIG_KEYS},
         )
 
     @staticmethod
