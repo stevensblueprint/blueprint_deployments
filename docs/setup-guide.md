@@ -9,6 +9,7 @@ This guide explains how to deploy the `blueprint_deployments` system itself.
 *   **AWS CDK**: Installed globally (`npm install -g aws-cdk`).
 *   **GitHub Personal Access Token (PAT)**: With permissions to create repositories and manage secrets.
 *   **AWS CodeConnection**: A connection between your AWS account and GitHub organization must be established in the AWS Console.
+*   **Shared auth stack**: `blueprint-auth-stack` (from `blueprint_infra_cdk`) must already be deployed in the same account and Region. The deploy API imports its `blueprint-auth-stack-UserPoolArn` export to require sign-in.
 
 ## Configuration
 
@@ -54,6 +55,7 @@ After the initial deployment:
 2.  **Add Configuration and Secrets**:
     *   **Infrastructure Config**: Find the secret named `<PIPELINE_NAME>-env-variables`. This secret stores the global configuration for the deployment system (account IDs, domain names, etc.) as well as the registry of deployed websites.
     *   **GitHub OAuth Token**: Find the secret named `<PIPELINE_NAME>-github-oauth-token`. Update the secret value (Plaintext) with your **GitHub PAT**. This is required for the Lambdas to interact with the GitHub API.
+3.  **Grant API access**: The deploy API only accepts signed-in users in the Cognito group `website-deploy-access`. Add each person who should deploy sites to that group in the `blueprint-users` user pool.
 
 ## Troubleshooting
 

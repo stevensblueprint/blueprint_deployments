@@ -333,6 +333,26 @@ def _handle_list_deployments(event: Dict[str, Any]) -> Dict[str, Any]:
         return _build_response(500, f"Error listing deployments: {str(e)}")
 
 
+DEPLOY_GROUP = "website-deploy-access"
+
+
+def _caller_can_deploy(event: Dict[str, Any]) -> bool:
+    """True when the Cognito-verified caller is in the deploy group.
+
+    API Gateway passes cognito:groups as a string, either "a,b" or "[a b]".
+    """
+    claims = (
+        ((event.get("requestContext") or {}).get("authorizer") or {}).get("claims")
+        or {}
+    )
+    groups = claims.get("cognito:groups") or ""
+    if isinstance(groups, list):
+        names = groups
+    else:
+        names = str(groups).strip("[]").replace(",", " ").split()
+    return DEPLOY_GROUP in names
+
+
 def handler(event: Dict[str, Any], ctx) -> Dict[str, Any]:
     try:
         logger.info(
@@ -342,6 +362,9 @@ def handler(event: Dict[str, Any], ctx) -> Dict[str, Any]:
 
         if method == "OPTIONS":
             return _build_response(200, "OK")
+
+        if not _caller_can_deploy(event):
+            return _build_response(403, "Forbidden.")
 
         oauth_token = get_oauth_token_from_secret_arn(
             secrets_client, GITHUB_OAUTH_TOKEN_ARN
