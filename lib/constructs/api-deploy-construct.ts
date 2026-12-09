@@ -4,6 +4,7 @@ import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
 import * as path from "path";
 import * as codepipeline from "aws-cdk-lib/aws-codepipeline";
 import * as iam from "aws-cdk-lib/aws-iam";
+import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as cdk from "aws-cdk-lib";
 import { Construct } from "constructs";
 
@@ -57,14 +58,46 @@ export default class ApiDeployConstruct extends Construct {
       }),
     );
 
+    // Only signed-in members of the shared Blueprint user pool may call the API.
+    // The Lambda also checks that the caller is in the deploy group.
+    const userPool = cognito.UserPool.fromUserPoolArn(
+      this,
+      "BlueprintUserPool",
+      cdk.Fn.importValue("blueprint-auth-stack-UserPoolArn"),
+    );
+    const authorizer = new apigateway.CognitoUserPoolsAuthorizer(
+      this,
+      "ApiDeployAuthorizer",
+      { cognitoUserPools: [userPool] },
+    );
+
     const api = new apigateway.RestApi(this, "ApiDeployGateway", {
       description: "API Gateway for deployment trigger",
+      defaultMethodOptions: {
+        authorizer,
+        authorizationType: apigateway.AuthorizationType.COGNITO,
+      },
       defaultCorsPreflightOptions: {
         allowOrigins: apigateway.Cors.ALL_ORIGINS,
         allowMethods: apigateway.Cors.ALL_METHODS,
         allowHeaders: apigateway.Cors.DEFAULT_HEADERS,
       },
     });
+
+    // Rejections from API Gateway itself (for example a missing token) need
+    // CORS headers too, or the browser hides the real error from the site.
+    for (const type of [
+      apigateway.ResponseType.DEFAULT_4XX,
+      apigateway.ResponseType.DEFAULT_5XX,
+    ]) {
+      api.addGatewayResponse(`ApiDeploy${type.responseType}`, {
+        type,
+        responseHeaders: {
+          "Access-Control-Allow-Origin": "'*'",
+          "Access-Control-Allow-Headers": `'${apigateway.Cors.DEFAULT_HEADERS.join(",")}'`,
+        },
+      });
+    }
 
     const deployResource = api.root.addResource("deploy");
     const deploymentResource = api.root.addResource("deployment");
