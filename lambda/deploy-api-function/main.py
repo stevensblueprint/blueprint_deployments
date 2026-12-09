@@ -91,10 +91,6 @@ def _load_infra_config() -> InfraConfig:
         secret_value_response = secrets_client.get_secret_value(
             SecretId=DEPLOYMENT_SECRET_ARN
         )
-        logger.info(
-            "Successfully retrieved secret value from Secrets Manager.%s",
-            secret_value_response,
-        )
         secret_string = secret_value_response.get("SecretString")
         if not secret_string and secret_value_response.get("SecretBinary"):
             secret_string = secret_value_response.get("SecretBinary", "").decode(
@@ -132,7 +128,7 @@ def _handle_deploy(
     except Exception as e:
         return _build_response(500, f"Error loading secret: {str(e)}")
 
-    logger.info("Creating github repository with config: %s", infra_config)
+    logger.info("Creating GitHub repository %s", event.githubRepositoryName)
     github_service = GithubService(token=oauth_token)
     github_service.create_respository_from_template(
         repo_name=f"{ORGANIZATION_NAME}/{event.githubRepositoryName}",
@@ -149,7 +145,9 @@ def _handle_deploy(
         infra_config,
         WEBSITES=[*infra_config.WEBSITES, WebsiteConfig.from_dict(event.__dict__)],
     )
-    logger.info("Updated infrastructure config: %s", infra_config)
+    logger.info(
+        "Updated infrastructure config (%d websites)", len(infra_config.WEBSITES)
+    )
     secrets_client.put_secret_value(
         SecretId=DEPLOYMENT_SECRET_ARN, SecretString=json.dumps(infra_config.to_dict())
     )
@@ -192,7 +190,9 @@ def _handle_delete(
         logger.error("Error deleting GitHub repository: %s", str(e))
         return _build_response(500, f"Error deleting GitHub repository: {str(e)}")
 
-    logger.info("Updated infrastructure config: %s", infra_config)
+    logger.info(
+        "Updated infrastructure config (%d websites)", len(infra_config.WEBSITES)
+    )
     secrets_client.put_secret_value(
         SecretId=DEPLOYMENT_SECRET_ARN, SecretString=json.dumps(infra_config.to_dict())
     )
@@ -335,7 +335,9 @@ def _handle_list_deployments(event: Dict[str, Any]) -> Dict[str, Any]:
 
 def handler(event: Dict[str, Any], ctx) -> Dict[str, Any]:
     try:
-        logger.info("Received event: %s", event)
+        logger.info(
+            "Received %s %s", event.get("httpMethod"), event.get("resource")
+        )
         method, path = _normalize_route(event)
 
         if method == "OPTIONS":
